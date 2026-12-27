@@ -141,13 +141,23 @@ are not affected.
 Threadlocal replacement
 -----------------------
 
-This is a drop-in replacement for ``threading.local`` that works with both
-threads and asyncio Tasks. Even better, it will proxy values through from a
-task-local context to a thread-local context when you use ``sync_to_async``
-to run things in a threadpool, and vice-versa for ``async_to_sync``.
+``asgiref.local.Local`` provides storage that is local to a thread or async
+context. Use it like ``threading.local`` by assigning attributes to an instance::
 
-If you instead want true thread- and task-safety, you can set
-``thread_critical`` on the Local object to ensure this instead.
+    from asgiref.local import Local
+
+    local = Local()
+    local.current_user = "alice"
+
+In asynchronous code, values follow context variable semantics: awaited code
+and newly created tasks inherit the current context. Values are also shared
+across calls made through ``sync_to_async`` and ``async_to_sync``.
+
+For resources that must stay in their original thread, such as database
+connections, instantiate ``Local(thread_critical=True)``. This uses thread
+local storage in synchronous threads and context local storage in asynchronous
+threads, without sharing values across threads through the sync and async
+adapters.
 
 
 Server base classes

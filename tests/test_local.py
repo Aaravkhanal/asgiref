@@ -221,6 +221,31 @@ async def test_local_many_layers():
 
 
 @pytest.mark.asyncio
+async def test_thread_critical_local_isolated_between_tasks():
+    local = Local(thread_critical=True)
+    local.value = "parent"
+    first_ready = asyncio.Event()
+    second_ready = asyncio.Event()
+
+    async def first():
+        assert local.value == "parent"
+        local.value = "first"
+        first_ready.set()
+        await second_ready.wait()
+        assert local.value == "first"
+
+    async def second():
+        await first_ready.wait()
+        assert local.value == "parent"
+        local.value = "second"
+        second_ready.set()
+        assert local.value == "second"
+
+    await asyncio.gather(first(), second())
+    assert local.value == "parent"
+
+
+@pytest.mark.asyncio
 async def test_local_critical_no_task_to_thread():
     """
     Tests that local doesn't go through sync_to_async when the local is set

@@ -570,6 +570,71 @@ decisions of what is Unicode versus bytes may not be obvious.
 * ``root_path``: Unicode string to match ``path``.
 
 
+Examples
+--------
+
+HTTP application
+^^^^^^^^^^^^^^^^
+
+This application consumes the request body, including any additional body
+messages, and sends a plain text response. If the client disconnects while
+sending the request, the application returns without starting a response.
+
+.. code-block:: python
+
+    async def application(scope, receive, send):
+        if scope["type"] != "http":
+            raise ValueError("Unsupported scope type")
+
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            if not message.get("more_body", False):
+                break
+
+        await send({
+            "type": "http.response.start",
+            "status": 200,
+            "headers": [(b"content-type", b"text/plain")],
+        })
+        await send({
+            "type": "http.response.body",
+            "body": b"Hello, world!",
+            "more_body": False,
+        })
+
+HTTP middleware
+^^^^^^^^^^^^^^^
+
+Middleware can wrap the ``send`` callable to modify HTTP response headers.
+This class is itself an ASGI application. It copies the response message and
+its headers before adding a header, and passes other events through unchanged.
+
+.. code-block:: python
+
+    class ExampleHeaderMiddleware:
+        def __init__(self, app):
+            self.app = app
+
+        async def __call__(self, scope, receive, send):
+            async def send_with_header(message):
+                if message["type"] == "http.response.start":
+                    message = {
+                        **message,
+                        "headers": [
+                            *message.get("headers", []),
+                            (b"x-example", b"enabled"),
+                        ],
+                    }
+                await send(message)
+
+            await self.app(scope, receive, send_with_header)
+
+The wrapped application can be created with
+``ExampleHeaderMiddleware(application)``.
+
+
 Version History
 ---------------
 

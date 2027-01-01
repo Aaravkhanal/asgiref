@@ -596,7 +596,7 @@ sending the request, the application returns without starting a response.
         await send({
             "type": "http.response.start",
             "status": 200,
-            "headers": [(b"content-type", b"text/plain")],
+            "headers": [[b"content-type", b"text/plain"]],
         })
         await send({
             "type": "http.response.body",
@@ -624,7 +624,7 @@ its headers before adding a header, and passes other events through unchanged.
                         **message,
                         "headers": [
                             *message.get("headers", []),
-                            (b"x-example", b"enabled"),
+                            [b"x-example", b"enabled"],
                         ],
                     }
                 await send(message)
